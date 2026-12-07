@@ -4,7 +4,7 @@
 |---|---|
 | Date | 2026-11-03 |
 | Severity | Low (slow deploys, about 12 minutes per change to production; no failures, no user impact) |
-| Status | Resolved (warm-cache timing not measured yet, see Open items) |
+| Status | Resolved (warm-cache timing measured later; see follow-up write-up) |
 | Fix | [DCC PR #75](https://github.com/mattDev0/devops-control-center/pull/75), [portfolio PR #40](https://github.com/mattDev0/portfolio-monorepo/pull/40) |
 
 ## Summary
@@ -56,4 +56,4 @@ Trade-off: With caching working, the final-stage `apt-get upgrade` layer stays c
 - Caching can hide updates, so pair it with vulnerability scanning.
 
 ## Open items
-- Warm-cache deploy time (the second deploy after merge) not measured yet.
+- Closed 2026-12-07: warm-cache deploy times were measured at `3m10s` for DCC ([run 47396088239](https://github.com/mattDev0/devops-control-center/actions/runs/47396088239)) and `4m20s` for the portfolio ([run 47624664669](https://github.com/mattDev0/portfolio-monorepo/actions/runs/47624664669)), and led to the [2026-12-07 pipeline parallelization follow-up](2026-12-07-ci-pipeline-parallelization-and-cache.md).
