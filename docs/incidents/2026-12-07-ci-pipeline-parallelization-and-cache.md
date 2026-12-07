@@ -4,7 +4,7 @@
 |---|---|
 | Date | 2026-12-07 |
 | Severity | Low (slow PR checks and deploys; no outage, no user impact) |
-| Status | Resolved (warm-cache post-merge Portfolio deploy timing still to be measured on next change, see Open items) |
+| Status | Resolved (warm DCC deploy timing still to be measured, see Open items) |
 | Fix | [DCC PR #117](https://github.com/mattDev0/devops-control-center/pull/117), [portfolio PR #85](https://github.com/mattDev0/portfolio-monorepo/pull/85) |
 
 ## Summary
@@ -26,7 +26,7 @@ Step-level timing data from GitHub Actions exposed five separate bottlenecks acr
 1. **Serial test execution:** DCC `test.yml` ran backup/sync scripts, 4 separate `hadolint` steps, Go + `kubeconform`, Grafana alert verification (`42 s`), two Rust crates, Maven, and Node sequentially in one job. Both deploy workflows (`deploy-compose.yml` and `deploy-gcp.yml`) also ran their pre-deploy test suites sequentially.
 2. **Uncached Rust workspace (`apps/spotify-service`):** In DCC `test.yml` and `deploy-compose.yml`, `Swatinem/rust-cache@v2` only declared `apps/agent -> target`, omitting `apps/spotify-service -> target`. Every run compiled `rusqlite` (bundled SQLite C sources) and its dependencies from scratch (`25–27 s` vs `6 s` cached for `agent`).
 3. **Compiling Kubeconform from source:** Both DCC workflows ran `actions/setup-go` (`go-version: '1.21'`) plus `go install github.com/yannh/kubeconform/cmd/kubeconform@v0.6.3` (`14–17 s` per run) instead of fetching the prebuilt binary.
-4. **Serial test-then-build and redundant Cloud Run deploys in `deploy-gcp.yml`:** `build` waited on `needs: test` only because it pushed an unused `:latest` tag, leaving build runners idle for `105 s` on every deploy. Unchanged services were also rebuilt, scanned, and deployed serially (`9 s + 8 s + 15 s = 32 s`).
+4. **Serial test-then-build and redundant Cloud Run deploys in `deploy-gcp.yml`:** `build` had `needs: test`, so image builds did not start until the `105 s` test job finished on every deploy. Unchanged services were also rebuilt, scanned, and deployed serially (`9 s + 8 s + 15 s = 32 s`).
 5. **Missing Wasm dependency prebuild layer:** After the React-to-Leptos migration, `frontend-leptos/Dockerfile` copied all frontend source before running `trunk build --release`, invalidating all compiled Rust/Wasm dependencies on every source edit.
 
 ## Fix
@@ -39,16 +39,17 @@ In [DCC PR #117](https://github.com/mattDev0/devops-control-center/pull/117):
 In [portfolio PR #85](https://github.com/mattDev0/portfolio-monorepo/pull/85):
 - Split `test.yml` service checks behind the existing `Lint and Test Services` gate job, added `--retry 3 --retry-all-errors` to all `curl` downloads, and upgraded Kubeconform to SHA-256 verified v0.6.7.
 - Split `deploy-gcp.yml` tests into 3 parallel jobs (`frontend-leptos`, `test-java`, `test-rust`) with job IDs, toolchains, and `Swatinem/rust-cache` workspaces aligned with `test.yml`.
-- Dropped the unused `:latest` push tag from `deploy-gcp.yml` so `build` runs in parallel with tests while `deploy` still requires every test and Trivy scan to pass.
+- Removed `needs: test` from `build` in `deploy-gcp.yml`, so images build and scan in parallel with tests while `deploy` still requires every test and Trivy scan to pass. Also dropped the unused `:latest` push tag, so an image whose tests have not passed can never be published as `:latest`.
 - Added safe same-day skip logic for unchanged services: `build` skips rebuilding/scanning only when the live Cloud Run revision already matches the exact Artifact Registry digest for `:<component_sha>` **and** that image's `UPDATE_TIME` (`TZ=UTC`) is today's date (preserving daily `OS_PATCH_DATE` rebuilds and preventing any previously failed-Trivy image from bypassing scans). `deploy` compares the live revision's `status.imageDigest` against Artifact Registry's `fully_qualified_digest` and runs Cloud Run updates in parallel.
 - Added a `wasm32-unknown-unknown` dependency prebuild layer against placeholder `src/lib.rs` and `src/main.rs` in `frontend-leptos/Dockerfile`.
 
 ## Verification
 - **Leptos Dockerfile verification (before merge):** Built `frontend-leptos/Dockerfile` with Docker on `dev-workspace`. The prebuild layer compiled all dependencies once; the subsequent `trunk build --release --locked --offline` step compiled only `frontend-leptos` in `23.3 s` and produced the full `519,503 B` `.wasm` bundle (confirming it was not the placeholder stub).
-- **Portfolio warm PR CI:** On PR #85 (`e864a72`, warm `test-rust` cache), `Test Rust API` dropped from `1m37s` cold to `17 s`, `Test Java API` ran in `24 s`, `Lint, Scan & Manifests` in `27 s`, and the `Lint and Test Services` gate finished in `~30 s` total (down from `73 s` baseline).
+- **Portfolio warm PR CI:** On PR #85 (`e864a72`, warm `test-rust` cache), `Test Rust API` dropped from `1m37s` cold to `17 s`, `Test Java API` ran in `24 s`, `Lint, Scan & Manifests` in `27 s`, and the `Lint and Test Services` gate finished in about `30 s`. Total portfolio PR CI barely changed, though: `71 s` for that run against the `73 s` baseline, because `Lint and Test Leptos Frontend` (`68 s`), a separate required check that already ran in parallel, is still the slowest job.
 - **Post-merge DCC CI ([run 47782018001](https://github.com/mattDev0/devops-control-center/actions/runs/47782018001)) & warm PR CI ([run 47783921013](https://github.com/mattDev0/devops-control-center/actions/runs/47783921013)):** Cold `main` CI dropped from `172 s` (`2m56s`) to `96 s` (`1m36s`). On the subsequent warm-cache PR run (`47783921013`), total CI dropped to **`57 s`** (`Lint & Script Tests` `12 s`, `Frontend` `21 s`, `Orchestrator` `30 s`, `Test Rust Services` `33 s` for both crates combined, `Grafana Alert` `49 s`, gate `3 s`) — a **3.0× speedup** over baseline.
-- **Post-merge DCC Deploy ([run 47782018207](https://github.com/mattDev0/devops-control-center/actions/runs/47782018207)):** Parallel test jobs finished before `Build and Scan` (`84–110 s` on Dec 7 `OS_PATCH_DATE`), eliminating tests from the deploy critical path (`3m17s` total).
+- **Post-merge DCC Deploy ([run 47782018207](https://github.com/mattDev0/devops-control-center/actions/runs/47782018207)):** Parallel test jobs finished before `Build and Scan`, which took tests off the deploy critical path. Total deploy time did not drop, though (`3m17s` against the `3m10s` baseline): that day's `OS_PATCH_DATE` rebuild made `Build and Scan` (`84–110 s`) the slowest step, followed by the unchanged `78 s` SSH deploy.
 - **Post-merge Portfolio Deploy ([run 47782034651](https://github.com/mattDev0/portfolio-monorepo/actions/runs/47782034651)):** Parallel tests (`18 s` Java, `66 s` Leptos, `78 s` cold Rust) completed entirely inside the build window instead of adding `105 s` upfront, and parallel Cloud Run deployment of all 3 services took `23 s` (down from `32 s` serial).
+- **Warm Portfolio Deploy ([run 47784650444](https://github.com/mattDev0/portfolio-monorepo/actions/runs/47784650444)), a frontend-only change ([portfolio PR #86](https://github.com/mattDev0/portfolio-monorepo/pull/86)):** `2m17s` total against the `4m20s` baseline. `portfolio-rust-api` and `portfolio-java-api` were already live and built that day, so their build and scan were skipped (`16–19 s` per job) and so were their Cloud Run deploys. `portfolio-frontend` built in `47 s` using the cached dependency layer, against `200 s` for the one-time cold build.
 - **Live endpoints:** `devops.mattdev0.tech`, `mattdev0.tech`, Rust `/health`, and Java `/actuator/health` all returned HTTP 200.
 
 ## What I learned
@@ -57,4 +58,4 @@ In [portfolio PR #85](https://github.com/mattDev0/portfolio-monorepo/pull/85):
 - Always verify Dockerfile dependency-prebuild changes with a real Docker build and inspect the resulting artifact sizes before merging, since PR CI alone does not build production container images.
 
 ## Open items
-- Measure a warm-cache `main` deploy on `portfolio-monorepo` (incremental Leptos layer + same-day unchanged-service skip) on the next code change.
+- Measure a warm DCC deploy (a second deploy on the same day, so the `OS_PATCH_DATE` layer is cached) to confirm whether parallel tests shorten it.
