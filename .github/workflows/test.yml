@@ -9,8 +9,8 @@ on:
       - main
 
 jobs:
-  test:
-    name: Lint and Test Services
+  lint-and-scripts:
+    name: Lint & Script Tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -24,42 +24,40 @@ jobs:
       - name: Verify Deploy Checkout Sync
         run: python3 -m unittest discover -s scripts -p 'test_sync_checkout.py'
 
-      - name: Verify Grafana Alert Delivery
-        run: python3 scripts/test-alerting.py
-
-      - name: Lint Agent Dockerfile
+      - name: Lint Dockerfiles
         uses: hadolint/hadolint-action@v3.5.0
         with:
-          dockerfile: "apps/agent/Dockerfile"
+          recursive: true
           ignore: DL3008
-
-      - name: Lint Spotify Service Dockerfile
-        uses: hadolint/hadolint-action@v3.5.0
-        with:
-          dockerfile: "apps/spotify-service/Dockerfile"
-          ignore: DL3008
-
-      - name: Lint Orchestrator Dockerfile
-        uses: hadolint/hadolint-action@v3.5.0
-        with:
-          dockerfile: "apps/orchestrator/Dockerfile"
-
-      - name: Lint Frontend Dockerfile
-        uses: hadolint/hadolint-action@v3.5.0
-        with:
-          dockerfile: "apps/frontend/Dockerfile"
-
-      - name: Set up Go (for Kubeconform)
-        uses: actions/setup-go@v7
-        with:
-          go-version: '1.21'
 
       - name: Install Kubeconform
-        run: go install github.com/yannh/kubeconform/cmd/kubeconform@v0.6.3
+        run: |
+          curl -fsSL --retry 3 --retry-all-errors -o /tmp/kubeconform.tar.gz \
+            https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz
+          echo "95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73  /tmp/kubeconform.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/kubeconform.tar.gz -C /usr/local/bin kubeconform
+          rm -f /tmp/kubeconform.tar.gz
 
       - name: Validate Kubernetes Manifests
         run: |
-          ~/go/bin/kubeconform -strict -schema-location default -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' infrastructure/k8s/
+          kubeconform -strict -schema-location default -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' infrastructure/k8s/
+
+  alerting:
+    name: Verify Grafana Alert Delivery
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Verify Grafana Alert Delivery
+        run: python3 scripts/test-alerting.py
+
+  rust:
+    name: Test Rust Services
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
 
       - name: Set up Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -67,7 +65,9 @@ jobs:
       - name: Set up Rust Cache
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: apps/agent -> target
+          workspaces: |
+            apps/agent -> target
+            apps/spotify-service -> target
 
       - name: Test Agent
         run: |
@@ -78,6 +78,13 @@ jobs:
         run: |
           cd apps/spotify-service
           cargo test
+
+  java:
+    name: Test Orchestrator
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
 
       - name: Set up JDK 25
         uses: actions/setup-java@v6
@@ -90,6 +97,13 @@ jobs:
         run: |
           cd apps/orchestrator
           mvn test
+
+  frontend:
+    name: Lint, Test and Build Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -105,3 +119,23 @@ jobs:
           npm run lint
           npm run test
           npm run build
+
+  test:
+    name: Lint and Test Services
+    needs: [lint-and-scripts, alerting, rust, java, frontend]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Required Jobs
+        run: |
+          for result in \
+            "${{ needs.lint-and-scripts.result }}" \
+            "${{ needs.alerting.result }}" \
+            "${{ needs.rust.result }}" \
+            "${{ needs.java.result }}" \
+            "${{ needs.frontend.result }}"; do
+            if [ "$result" != "success" ]; then
+              echo "One or more required CI jobs did not succeed."
+              exit 1
+            fi
+          done
