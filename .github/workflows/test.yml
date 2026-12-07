@@ -52,7 +52,7 @@ jobs:
       - name: Verify Grafana Alert Delivery
         run: python3 scripts/test-alerting.py
 
-  rust:
+  test-rust:
     name: Test Rust Services
     runs-on: ubuntu-latest
     steps:
@@ -122,7 +122,7 @@ jobs:
 
   test:
     name: Lint and Test Services
-    needs: [lint-and-scripts, alerting, rust, java, frontend]
+    needs: [lint-and-scripts, alerting, test-rust, java, frontend]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -131,7 +131,7 @@ jobs:
           for result in \
             "${{ needs.lint-and-scripts.result }}" \
             "${{ needs.alerting.result }}" \
-            "${{ needs.rust.result }}" \
+            "${{ needs.test-rust.result }}" \
             "${{ needs.java.result }}" \
             "${{ needs.frontend.result }}"; do
             if [ "$result" != "success" ]; then
