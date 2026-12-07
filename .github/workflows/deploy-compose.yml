@@ -19,46 +19,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  test:
-    name: Test Before Deploy
+  test-lint:
+    name: Lint Dockerfiles & Manifests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
 
-      - name: Lint Agent Dockerfile
+      - name: Lint Dockerfiles
         uses: hadolint/hadolint-action@v3.5.0
         with:
-          dockerfile: "apps/agent/Dockerfile"
+          recursive: true
           ignore: DL3008
-
-      - name: Lint Spotify Service Dockerfile
-        uses: hadolint/hadolint-action@v3.5.0
-        with:
-          dockerfile: "apps/spotify-service/Dockerfile"
-          ignore: DL3008
-
-      - name: Lint Orchestrator Dockerfile
-        uses: hadolint/hadolint-action@v3.5.0
-        with:
-          dockerfile: "apps/orchestrator/Dockerfile"
-
-      - name: Lint Frontend Dockerfile
-        uses: hadolint/hadolint-action@v3.5.0
-        with:
-          dockerfile: "apps/frontend/Dockerfile"
-
-      - name: Set up Go (for Kubeconform)
-        uses: actions/setup-go@v7
-        with:
-          go-version: '1.21'
 
       - name: Install Kubeconform
-        run: go install github.com/yannh/kubeconform/cmd/kubeconform@v0.6.3
+        run: |
+          curl -fsSL --retry 3 --retry-all-errors -o /tmp/kubeconform.tar.gz \
+            https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz
+          echo "95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73  /tmp/kubeconform.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/kubeconform.tar.gz -C /usr/local/bin kubeconform
+          rm -f /tmp/kubeconform.tar.gz
 
       - name: Validate Kubernetes Manifests
         run: |
-          ~/go/bin/kubeconform -strict -schema-location default -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' infrastructure/k8s/
+          kubeconform -strict -schema-location default -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' infrastructure/k8s/
+
+  test-rust:
+    name: Test Rust Services
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
 
       - name: Set up Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -66,7 +57,9 @@ jobs:
       - name: Set up Rust Cache
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: apps/agent -> target
+          workspaces: |
+            apps/agent -> target
+            apps/spotify-service -> target
 
       - name: Test Agent
         run: |
@@ -77,6 +70,13 @@ jobs:
         run: |
           cd apps/spotify-service
           cargo test
+
+  test-java:
+    name: Test Orchestrator
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
 
       - name: Set up JDK 25
         uses: actions/setup-java@v6
@@ -89,6 +89,13 @@ jobs:
         run: |
           cd apps/orchestrator
           mvn test
+
+  test-frontend:
+    name: Lint, Test and Build Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -107,8 +114,8 @@ jobs:
 
   build:
     name: Build and Scan ${{ matrix.image }}
-    # Runs alongside the test job. Images are only tagged with the commit SHA, and
-    # nothing deploys until both the tests and every image scan pass.
+    # Runs alongside the test jobs. Images are only tagged with the commit SHA, and
+    # nothing deploys until every test and image scan passes.
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -168,7 +175,7 @@ jobs:
 
   deploy:
     name: Deploy to Azure VM
-    needs: [test, build]
+    needs: [test-lint, test-rust, test-java, test-frontend, build]
     runs-on: ubuntu-latest
     environment: production
     permissions:
