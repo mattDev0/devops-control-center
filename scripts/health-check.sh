@@ -37,7 +37,9 @@ check_endpoint "Spotify Service" "http://localhost:3012/livez" 15 2 || FAILED=1
 
 check_endpoint "Frontend" "http://localhost:8085" 15 2 || FAILED=1
 check_endpoint "Prometheus" "http://localhost:9091/-/healthy" 10 2 || FAILED=1
-check_endpoint "Grafana" "http://localhost:3010/api/health" 10 2 || FAILED=1
+# Grafana 13 needs 40-60 seconds to start, longer on the first start after an
+# upgrade while it migrates its database.
+check_endpoint "Grafana" "http://localhost:3010/api/health" 30 2 || FAILED=1
 check_endpoint "Node Exporter" "http://localhost:9101/" 10 2 || FAILED=1
 
 if [ $FAILED -eq 0 ]; then

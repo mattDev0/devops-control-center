@@ -85,7 +85,7 @@ export function SystemMetricsPanel({ token }) {
           </div>
           {token && (
             <iframe 
-              src={`/grafana/d-solo/rYdddlPWk/node-exporter-full?orgId=1&timezone=browser&var-ds_prometheus=cfmh94yfqwjcwd&var-job=node&var-nodename=ac1f709ef5f4&var-node=node-exporter:9100&refresh=1m&panelId=77&theme=${resolvedTheme}`} 
+              src={`/grafana/d-solo/rYdddlPWk/node-exporter-full?orgId=1&timezone=browser&var-ds_prometheus=cfmh94yfqwjcwd&var-job=node&var-nodename=ac1f709ef5f4&var-node=node-exporter:9100&refresh=1m&panelId=77&theme=${resolvedTheme}&hideLogo=true`} 
               width="100%" 
               height="100%" 
               frameBorder="0" 
@@ -103,7 +103,7 @@ export function SystemMetricsPanel({ token }) {
           </div>
           {token && (
             <iframe 
-              src={`/grafana/d-solo/rYdddlPWk/node-exporter-full?orgId=1&timezone=browser&var-ds_prometheus=cfmh94yfqwjcwd&var-job=node&var-nodename=ac1f709ef5f4&var-node=node-exporter:9100&refresh=1m&panelId=78&theme=${resolvedTheme}`} 
+              src={`/grafana/d-solo/rYdddlPWk/node-exporter-full?orgId=1&timezone=browser&var-ds_prometheus=cfmh94yfqwjcwd&var-job=node&var-nodename=ac1f709ef5f4&var-node=node-exporter:9100&refresh=1m&panelId=78&theme=${resolvedTheme}&hideLogo=true`} 
               width="100%" 
               height="100%" 
               frameBorder="0" 
