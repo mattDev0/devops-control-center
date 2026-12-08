@@ -69,10 +69,12 @@ services:
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.retention.time=3d'
+    # Prometheus 3 idles at about 62M here (2.x: about 45M); the extra headroom
+    # covers TSDB compaction.
     deploy:
       resources:
         limits:
-          memory: 96M
+          memory: 128M
 
   grafana:
     ports:

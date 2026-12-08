@@ -100,7 +100,7 @@ services:
 
   # Prometheus server to scrape metrics
   prometheus:
-    image: prom/prometheus:v2.51.0@sha256:5ccad477d0057e62a7cd1981ffcc43785ac10c5a35522dc207466ff7e7ec845f
+    image: prom/prometheus:v3.13.5@sha256:aafa9d694e6a883c02db516d9f6e5b84e14195f49a2a6456a4cca815edda72b9
     container_name: devops-prometheus
     ports:
       - "127.0.0.1:9091:9090"
