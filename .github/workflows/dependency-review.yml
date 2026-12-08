@@ -1,0 +1,21 @@
+name: Dependency Review
+
+# Flags pull requests that add a dependency with a known high or critical
+# vulnerability, across npm, Cargo, Maven and GitHub Actions.
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    name: Dependency Review
+    runs-on: ubuntu-latest
+    steps:
+      - name: Review Dependency Changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
