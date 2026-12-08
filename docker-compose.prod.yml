@@ -81,12 +81,15 @@ services:
       - "127.0.0.1:3010:3000"
     environment:
       - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL:?Set DISCORD_WEBHOOK_URL in the host .env before deploying alert notifications}
+      # Grafana 13 idles at about 150-175M here with this soft Go heap target;
+      # without it the heap grows to about 200M. Keep it below the hard limit.
+      - GOMEMLIMIT=160MiB
     volumes:
       - ./infrastructure/monitoring/grafana/alerting:/etc/grafana/provisioning/alerting:ro
     deploy:
       resources:
         limits:
-          memory: 128M
+          memory: 256M
 
   # The exporter that watches the host's memory was the one container allowed to
   # consume it without a ceiling. It sits well under 32M in practice.
