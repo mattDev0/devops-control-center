@@ -68,13 +68,22 @@ describe('App dashboard visibility', () => {
     expect(useSystemLogs).not.toHaveBeenCalledWith('test-token');
   });
 
-  it('shows admin sections and connects the log stream for admins', () => {
-    renderAs('ROLE_ADMIN');
+  it('shows admin sections and connects the log stream for admins on a cluster', () => {
+    renderAs('ROLE_ADMIN', true);
 
     expect(screen.getByText('Live System Logs')).toBeInTheDocument();
     expect(screen.getByLabelText('Navigate to System Logs')).toBeInTheDocument();
     expect(screen.getAllByText('Dev workspace').length).toBeGreaterThan(0);
     expect(useSystemLogs).toHaveBeenCalledWith('test-token');
+  });
+
+  it('does not open the pod log stream for admins without a cluster', () => {
+    renderAs('ROLE_ADMIN');
+
+    expect(screen.queryByText('Live System Logs')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Navigate to System Logs')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Dev workspace').length).toBeGreaterThan(0);
+    expect(useSystemLogs).not.toHaveBeenCalledWith('test-token');
   });
 
   it('describes a Compose host and hides cluster-only cards without a cluster', () => {
