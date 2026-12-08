@@ -73,12 +73,12 @@ jobs:
       - name: Test Agent
         run: |
           cd apps/agent
-          cargo test
+          cargo test --locked
 
       - name: Test Spotify Service
         run: |
           cd apps/spotify-service
-          cargo test
+          cargo test --locked
 
   test-java:
     name: Test Orchestrator

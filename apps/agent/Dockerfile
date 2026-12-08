@@ -11,16 +11,16 @@ WORKDIR /app
 
 # Build the dependencies alone first, against a placeholder main.rs, so this
 # layer stays cached until Cargo.toml or Cargo.lock changes.
-COPY Cargo.toml Cargo.lock* ./
+COPY Cargo.toml Cargo.lock ./
 RUN mkdir src && echo 'fn main() {}' > src/main.rs && \
-    cargo build --release && \
+    cargo build --release --locked && \
     rm -rf src
 
 # Build the real binary. The touch makes cargo rebuild this crate instead of
 # reusing the placeholder build.
 COPY src ./src
 RUN touch src/main.rs && \
-    cargo build --release && \
+    cargo build --release --locked && \
     cp target/release/agent /usr/local/bin/agent
 
 # --- Final Stage ---
