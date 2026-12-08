@@ -1,5 +1,7 @@
+// Only 401 means the session is gone. 403 is a permission error on one
+// request and must not log the user out.
 const handleResponse = async (response) => {
-  if (response.status === 401 || response.status === 403) {
+  if (response.status === 401) {
     throw new Error('UNAUTHORIZED');
   }
   if (!response.ok) {
@@ -50,7 +52,7 @@ export const api = {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token}` }
     });
-    if (response.status === 401 || response.status === 403) {
+    if (response.status === 401) {
       throw new Error('UNAUTHORIZED');
     }
     if (!response.ok) {
@@ -72,7 +74,7 @@ export const api = {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token}` }
     });
-    if (response.status === 401 || response.status === 403) {
+    if (response.status === 401) {
       throw new Error('UNAUTHORIZED');
     }
     if (!response.ok) {
@@ -102,7 +104,7 @@ export const api = {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token}` }
     });
-    if (response.status === 401 || response.status === 403) {
+    if (response.status === 401) {
       throw new Error('UNAUTHORIZED');
     }
     if (!response.ok) {
