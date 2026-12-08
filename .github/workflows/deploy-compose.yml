@@ -128,11 +128,16 @@ jobs:
   build:
     name: Build and Scan ${{ matrix.image }}
     # Runs alongside the test jobs. Images are only tagged with the commit SHA, and
-    # nothing deploys until every test and image scan passes.
+    # nothing deploys until every test and image scan passes. Only images that
+    # pass the scan are signed, and the host refuses unsigned ones.
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+      # Keyless signing and provenance: the OIDC token proves the signature
+      # came from this workflow on this commit.
+      id-token: write
+      attestations: write
     strategy:
       fail-fast: true
       matrix:
@@ -167,7 +172,11 @@ jobs:
 
       # Each image gets its own cache scope. Without one, every build overwrites the
       # shared cache entry and only the last image built ever gets a cache hit.
+      # The SBOM (from a pinned scanner image) and provenance are stored as
+      # attestations inside the pushed image index, so signing the index digest
+      # covers them too.
       - name: Build and Push ${{ matrix.image }}
+        id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.context }}
@@ -176,6 +185,8 @@ jobs:
             ghcr.io/mattdev0/devops-control-center/${{ matrix.image }}:${{ github.sha }}
           build-args: |
             OS_PATCH_DATE=${{ steps.os-patch.outputs.date }}
+          sbom: generator=docker/buildkit-syft-scanner:1.13.0@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430
+          provenance: mode=max
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
@@ -183,11 +194,29 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: 'v0.76.2'
-          image-ref: 'ghcr.io/mattdev0/devops-control-center/${{ matrix.image }}:${{ github.sha }}'
+          image-ref: 'ghcr.io/mattdev0/devops-control-center/${{ matrix.image }}@${{ steps.build.outputs.digest }}'
           format: 'table'
           exit-code: '1'
           ignore-unfixed: true
           severity: 'CRITICAL'
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: 'v3.1.6'
+
+      - name: Sign ${{ matrix.image }} Image
+        env:
+          IMAGE: ghcr.io/mattdev0/devops-control-center/${{ matrix.image }}@${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "$IMAGE"
+
+      - name: Attest ${{ matrix.image }} Build Provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/mattdev0/devops-control-center/${{ matrix.image }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
 
   deploy:
     name: Deploy to Azure VM
