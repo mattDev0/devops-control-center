@@ -59,3 +59,47 @@ jobs:
           exit-code: '1'
           ignore-unfixed: true
           severity: 'CRITICAL,HIGH'
+
+  third-party-images:
+    name: List Third-Party Images
+    runs-on: ubuntu-latest
+    outputs:
+      images: ${{ steps.list.outputs.images }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Reads the digest-pinned images straight from the Compose files, so the
+      # scan always covers exactly what production runs.
+      - name: List Pinned Images
+        id: list
+        run: |
+          images=$(grep -hoE 'image: [^$[:space:]]+@sha256:[0-9a-f]{64}' docker-compose.yml docker-compose.prod.yml \
+            | sed 's/^image: //' | sort -u | jq -Rnc '[inputs]')
+          echo "Images: $images"
+          [ "$images" != "[]" ]
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+
+  third-party-scan:
+    name: Scan Third-Party Image
+    needs: third-party-images
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.third-party-images.outputs.images) }}
+    steps:
+      # Report-only for now: Grafana, Prometheus and node-exporter are older
+      # releases with known findings. Switch exit-code to '1' once they are
+      # upgraded.
+      - name: Scan Image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: 'v0.76.2'
+          image-ref: ${{ matrix.image }}
+          format: 'table'
+          exit-code: '0'
+          ignore-unfixed: true
+          severity: 'CRITICAL,HIGH'

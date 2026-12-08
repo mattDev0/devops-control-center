@@ -49,22 +49,47 @@ updates:
           - "minor"
           - "patch"
 
+  # Base images are pinned by digest. Grouping keeps each directory's weekly
+  # digest refresh (and any tag bump) in a single pull request.
   - package-ecosystem: "docker"
     directory: "/apps/agent"
     schedule:
       interval: "weekly"
+    groups:
+      base-images:
+        patterns:
+          - "*"
 
   - package-ecosystem: "docker"
     directory: "/apps/frontend"
     schedule:
       interval: "weekly"
+    groups:
+      base-images:
+        patterns:
+          - "*"
 
   - package-ecosystem: "docker"
     directory: "/apps/orchestrator"
     schedule:
       interval: "weekly"
+    groups:
+      base-images:
+        patterns:
+          - "*"
 
   - package-ecosystem: "docker"
     directory: "/apps/spotify-service"
+    schedule:
+      interval: "weekly"
+    groups:
+      base-images:
+        patterns:
+          - "*"
+
+  # Caddy, Prometheus, Grafana and node-exporter in the Compose files.
+  # Ungrouped: each service's upgrade needs its own check on the VM.
+  - package-ecosystem: "docker-compose"
+    directory: "/"
     schedule:
       interval: "weekly"
