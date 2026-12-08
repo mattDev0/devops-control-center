@@ -130,6 +130,21 @@ Spotify's Web API cannot answer most of what a listening dashboard wants: it exp
 * **Agent Security:** The rust agent enforces strict startup failures if the `AGENT_SECRET_KEY` is missing, preventing accidental bypasses.
 * **Least-privilege service identities:** the orchestrator reaches the agent and the Spotify service through separate shared secrets, both compared in constant time; the browser never talks to either directly. Docker container actions require `ROLE_ADMIN`, and the agent refuses actions targeting the platform's own containers.
 
+### Supply chain
+* **Pinned inputs:** every GitHub Action is pinned to a full commit SHA, every base and service image to a digest, and Rust builds run with `--locked`. Dependabot keeps the pins current, and dependency review fails pull requests that add a dependency with a known high or critical advisory.
+* **Signed, attested images:** each image carries an SBOM and build provenance in its index. After the Trivy gate, CI signs the image digest keylessly with cosign (GitHub OIDC, no stored keys) and records a GitHub build provenance attestation.
+* **Verified on the host:** before pulling, `scripts/deploy.sh` resolves each image tag to its digest and checks that the signature came from `deploy-compose.yml` on `main` for the exact commit being deployed. Compose then runs those digests, not the tags. Any failure stops the deploy before the running containers are touched.
+* **Escape hatch:** `DCC_IMAGE_VERIFY=warn` in the host's `.env` logs failures instead of stopping, for example if Sigstore's public services are down. Remove it once they recover.
+* **Check an image yourself:**
+
+  ```bash
+  cosign verify ghcr.io/mattdev0/devops-control-center/devops-agent:<commit-sha> \
+    --certificate-identity https://github.com/mattDev0/devops-control-center/.github/workflows/deploy-compose.yml@refs/heads/main \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+    --certificate-github-workflow-sha <commit-sha>
+  gh attestation verify oci://ghcr.io/mattdev0/devops-control-center/devops-agent:<commit-sha> --owner mattDev0
+  ```
+
 ---
 
 # ✨ Key Features
@@ -242,14 +257,16 @@ sequenceDiagram
     Runner->>Runner: Quality gates
 
     Note over Runner: BUILD
-    Runner->>GHCR: Push SHA-tagged images<br/>agent · orchestrator · frontend · spotify
+    Runner->>GHCR: Push SHA-tagged images with SBOM + provenance<br/>agent · orchestrator · frontend · spotify
     Runner->>Runner: Trivy scan each image (fails on CRITICAL)
+    Runner->>GHCR: cosign keyless signature + GitHub provenance attestation
 
     Note over Runner: DEPLOY
     Runner->>VM: ssh with a deploy key pinned to a forced command
     Note over VM: The key may pass only a commit SHA.<br/>No shell, no arbitrary commands.
     VM->>VM: git reset --hard, then re-exec the updated script
-    VM->>GHCR: docker compose pull
+    VM->>GHCR: Resolve each tag to a digest, cosign verify<br/>(Deploy workflow on main, this exact commit)
+    VM->>GHCR: docker compose pull (by verified digest)
     VM->>VM: docker compose up -d
     VM->>VM: scripts/health-check.sh
     VM-->>Runner: Pipeline complete
@@ -258,9 +275,9 @@ sequenceDiagram
 The pipeline runs `test` → `build` → `deploy`:
 
 1. **PR validation** — `test.yml` gates pull requests with `hadolint`, `kubeconform`, and the Java, Rust and frontend test suites.
-2. **Build** — images built with Buildx and GHA caching, tagged with the commit SHA, then scanned with Trivy. A CRITICAL finding fails the build.
+2. **Build** — images built with Buildx and GHA caching, tagged with the commit SHA, with an SBOM and build provenance attached, then scanned with Trivy. A CRITICAL finding fails the build; images that pass are signed with cosign.
 3. **Deploy** — SSH to the VM using a **dedicated deploy key restricted to a forced command**. The key can trigger a deploy of a given commit and nothing else: no shell, no arbitrary commands, no port forwarding. The host key is pinned rather than trusted on first use.
-4. **On the host** — `deploy.sh` syncs the checkout, re-execs itself so the rest of the run uses the updated script, pulls the SHA-tagged images, recreates changed containers, and runs the health check.
+4. **On the host** — `deploy.sh` syncs the checkout, re-execs itself so the rest of the run uses the updated script, verifies each image's signature, pulls the verified digests, recreates changed containers, and runs the health check.
 
 > **Why not OIDC?** The previous pipeline used GitHub OIDC workload identity with
 > `az vm run-command`, which stored no long-lived credentials. The current Azure
