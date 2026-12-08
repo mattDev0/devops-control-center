@@ -82,6 +82,19 @@ echo "Verifying image signatures (DCC_IMAGE_VERIFY=${DCC_IMAGE_VERIFY:-enforce})
 # shellcheck disable=SC2086
 verify_images "$COMMIT_SHA" $dcc_services
 
+# Compose recreates a container only when its own definition changes, not
+# when the contents of a bind-mounted config file do. The Caddyfile and
+# prometheus.yml are single-file mounts that keep the old file after a
+# checkout, and Grafana reads provisioning only at startup. Hash each
+# service's config into a label so changing it recreates that service.
+config_hash() {
+  find "$@" -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16
+}
+CADDY_CONFIG_HASH="$(config_hash Caddyfile)"
+PROMETHEUS_CONFIG_HASH="$(config_hash infrastructure/monitoring/prometheus)"
+GRAFANA_CONFIG_HASH="$(config_hash infrastructure/monitoring/grafana)"
+export CADDY_CONFIG_HASH PROMETHEUS_CONFIG_HASH GRAFANA_CONFIG_HASH
+
 echo "Pulling latest Docker images..."
 COMMIT_SHA="${COMMIT_SHA}" docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
 # shellcheck disable=SC2086
