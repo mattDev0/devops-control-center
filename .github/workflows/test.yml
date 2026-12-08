@@ -29,6 +29,12 @@ jobs:
       - name: Verify Deploy Checkout Sync
         run: python3 -m unittest discover -s scripts -p 'test_sync_checkout.py'
 
+      - name: Verify Deploy Image Verification
+        run: |
+          bash -n scripts/deploy.sh
+          bash -n scripts/verify-images.sh
+          python3 -m unittest discover -s scripts -p 'test_verify_images.py'
+
       - name: Lint Dockerfiles
         uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
         with:

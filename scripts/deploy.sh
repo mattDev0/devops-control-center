@@ -72,8 +72,20 @@ else
   echo "No GITHUB_TOKEN supplied; pulling anonymously."
 fi
 
+# Check that each service image was signed by this repository's Deploy workflow
+# on main for this exact commit, and point Compose at the verified digests
+# instead of the tags. DCC_IMAGE_VERIFY (enforce|warn, from .env) decides
+# whether a failed check stops the deploy.
+. scripts/verify-images.sh
+dcc_services="devops-agent devops-spotify devops-orchestrator devops-frontend"
+echo "Verifying image signatures (DCC_IMAGE_VERIFY=${DCC_IMAGE_VERIFY:-warn})..."
+# shellcheck disable=SC2086
+verify_images "$COMMIT_SHA" $dcc_services
+
 echo "Pulling latest Docker images..."
 COMMIT_SHA="${COMMIT_SHA}" docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+# shellcheck disable=SC2086
+tag_verified_images "$COMMIT_SHA" $dcc_services
 
 echo "Updating containers..."
 COMMIT_SHA="${COMMIT_SHA}" docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
