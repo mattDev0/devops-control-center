@@ -1,5 +1,5 @@
 # --- Build Stage ---
-FROM maven:3.10.0-eclipse-temurin-25 AS builder
+FROM maven:3.10.0-eclipse-temurin-25@sha256:84bd96155bf37d1be2858433aee89320f487c2d21faf06406640e7dc2b82d686 AS builder
 
 WORKDIR /app
 
@@ -14,7 +14,7 @@ RUN mvn -B package -DskipTests && \
     cp target/orchestrator-0.0.1-SNAPSHOT.jar /app/app.jar
 
 # --- Final Stage ---
-FROM eclipse-temurin:25.0.4.1_1-jre-jammy
+FROM eclipse-temurin:25.0.4.1_1-jre-jammy@sha256:7d1b8bf8b361b932f8c76589b963bc164e4fff416d832169f8dfe26c8aae8f50
 
 WORKDIR /app
 
