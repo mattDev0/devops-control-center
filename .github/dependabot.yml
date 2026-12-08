@@ -93,3 +93,10 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # Prometheus stays on its LTS line (3.13, supported until 2027-07-31), so
+      # only patch releases are proposed. Move to the next LTS by hand.
+      - dependency-name: "prom/prometheus"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
