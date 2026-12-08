@@ -129,10 +129,10 @@ class VerifyImagesTest(unittest.TestCase):
         self.assertIn("deploying with 1 unverified image(s)", res.stderr)
         self.assertEqual(self.exported(res)["DEVOPS_AGENT_IMAGE"], bad)
 
-    def test_default_mode_is_warn(self):
+    def test_default_mode_is_enforce(self):
         res = self.run_verify(mode=None, signed_sha=OTHER_SHA)
-        self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertIn("DCC_IMAGE_VERIFY=warn", res.stderr)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("DCC_IMAGE_VERIFY=enforce", res.stderr)
 
     def test_missing_cosign_fails_closed_only_in_enforce(self):
         res = self.run_verify(mode="enforce", cosign=False)
