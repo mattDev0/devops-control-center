@@ -9,8 +9,10 @@
 #   tag_verified_images <40-char commit SHA> <service>...
 #
 # DCC_IMAGE_VERIFY selects what happens when a check fails:
-#   enforce  refuse to deploy (return 1) before anything is pulled
-#   warn     print a warning and deploy anyway (by digest when one resolved)
+#   enforce  (default) refuse to deploy (return 1) before anything is pulled
+#   warn     print a warning and deploy anyway (by digest when one resolved).
+#            Set it in .env only as a temporary escape hatch, for example
+#            while Sigstore's public services are unreachable.
 
 DCC_IMAGE_REGISTRY="${DCC_IMAGE_REGISTRY:-ghcr.io/mattdev0/devops-control-center}"
 DCC_SIGNER_IDENTITY="https://github.com/mattDev0/devops-control-center/.github/workflows/deploy-compose.yml@refs/heads/main"
@@ -30,7 +32,7 @@ _dcc_image_var() {
 verify_images() {
   local sha="${1:-}"
   shift || true
-  local mode="${DCC_IMAGE_VERIFY:-warn}"
+  local mode="${DCC_IMAGE_VERIFY:-enforce}"
 
   case "$mode" in
     enforce|warn) ;;

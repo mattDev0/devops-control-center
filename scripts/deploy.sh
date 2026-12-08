@@ -78,7 +78,7 @@ fi
 # whether a failed check stops the deploy.
 . scripts/verify-images.sh
 dcc_services="devops-agent devops-spotify devops-orchestrator devops-frontend"
-echo "Verifying image signatures (DCC_IMAGE_VERIFY=${DCC_IMAGE_VERIFY:-warn})..."
+echo "Verifying image signatures (DCC_IMAGE_VERIFY=${DCC_IMAGE_VERIFY:-enforce})..."
 # shellcheck disable=SC2086
 verify_images "$COMMIT_SHA" $dcc_services
 
