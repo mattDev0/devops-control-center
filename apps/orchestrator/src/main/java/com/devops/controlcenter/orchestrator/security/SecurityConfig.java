@@ -42,7 +42,10 @@ public class SecurityConfig {
             // Order matters: the narrow admin rules must precede the /api/**
             // catch-all that admits guests.
             .authorizeHttpRequests(auth -> auth
-                .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC).permitAll()
+                // ERROR dispatches render the status the original request already
+                // earned (404, 403, 500). Denying them turned every error into a 401,
+                // which the frontend treats as an expired session.
+                .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC, jakarta.servlet.DispatcherType.ERROR).permitAll()
                 .requestMatchers("/api/auth/login", "/api/auth/guest", "/health", "/actuator/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/servers/deployments/**").hasAuthority("ROLE_ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/ci/workflows/**").hasAuthority("ROLE_ADMIN")

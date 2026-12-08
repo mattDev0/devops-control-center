@@ -53,8 +53,6 @@ export default function App() {
   const containerLogsRef = useRef(null);
 
   // Custom Hooks
-  // The log stream is admin-only, so a guest connection would only keep retrying.
-  const logs = useSystemLogs(role === 'ROLE_ADMIN' ? token : '');
   const activeDeploymentLogs = useDeploymentLogs(token, activeLogDeployment, showLogsModal);
   const activeContainerLogs = useDockerContainerLogs(token, activeLogContainer, showDockerLogsModal);
 
@@ -112,13 +110,6 @@ export default function App() {
     acquireGuestSession({ force: true });
   }, [acquireGuestSession]);
 
-  // Auto-scroll system logs
-  useEffect(() => {
-    if (logsContainerRef.current) {
-      logsContainerRef.current.scrollTop = logsContainerRef.current.scrollHeight;
-    }
-  }, [logs]);
-
   // Auto-scroll deployment logs
   useEffect(() => {
     if (deploymentLogsRef.current) {
@@ -158,6 +149,18 @@ export default function App() {
   const { data: health, loading, refresh: fetchHealth } = useServerHealth(token, handleLogout);
   // Cluster resources start only after the agent confirms a reachable API.
   const kubernetesAvailable = health?.k8s === true;
+  // System logs are pod logs: admin-only, and only exist on Kubernetes. On
+  // Compose the agent answers with one notice and closes the stream, so
+  // connecting there would only reconnect in a loop.
+  const systemLogsAvailable = role === 'ROLE_ADMIN' && kubernetesAvailable;
+  const logs = useSystemLogs(systemLogsAvailable ? token : '');
+
+  // Auto-scroll system logs
+  useEffect(() => {
+    if (logsContainerRef.current) {
+      logsContainerRef.current.scrollTop = logsContainerRef.current.scrollHeight;
+    }
+  }, [logs]);
   const { data: deployments, loading: loadingDeployments, refresh: fetchDeployments } =
     useDeployments(token, kubernetesAvailable, handleLogout);
   const { data: podHealth, loading: loadingPodHealth, refresh: fetchPodHealth } =
@@ -353,7 +356,7 @@ export default function App() {
             { id: 'listening', label: 'Spotify', ariaLabel: 'Navigate to Spotify', Icon: Music },
             { id: 'deployments', label: 'Deployments', ariaLabel: 'Navigate to Deployments', Icon: Layers },
             { id: 'pipelines', label: 'Pipelines', ariaLabel: 'Navigate to Pipelines', Icon: GitPullRequest },
-            ...(role === 'ROLE_ADMIN'
+            ...(systemLogsAvailable
               ? [{ id: 'logs', label: 'System Logs', ariaLabel: 'Navigate to System Logs', Icon: FileText }]
               : []),
           ].map((item) => {
@@ -659,7 +662,7 @@ export default function App() {
           </div>
 
           {/* Row 3: Logs */}
-          {role === 'ROLE_ADMIN' && (
+          {systemLogsAvailable && (
             <div id="logs" className="scroll-mt-20 grid grid-cols-1">
               <ErrorBoundary>
                 <LogViewer logs={logs} logsContainerRef={logsContainerRef} />

@@ -190,6 +190,30 @@ public class OrchestratorSecurityTest {
     }
 
     @Test
+    public void testErrorDispatchIsNotDenied() throws Exception {
+        // The container forwards failed requests to /error as an ERROR dispatch.
+        // Blocking it turned 400/404/500 responses into 401s.
+        mockMvc.perform(get("/error").with(request -> {
+                    request.setDispatcherType(jakarta.servlet.DispatcherType.ERROR);
+                    return request;
+                }))
+                .andExpect(result -> {
+                    int status = result.getResponse().getStatus();
+                    assertNotEquals(401, status);
+                    assertNotEquals(403, status);
+                });
+    }
+
+    @Test
+    public void testDirectRequestToErrorPathIsDenied() throws Exception {
+        mockMvc.perform(get("/error"))
+                .andExpect(result -> {
+                    int status = result.getResponse().getStatus();
+                    assertTrue(status == 401 || status == 403, "Expected 401 or 403 but was: " + status);
+                });
+    }
+
+    @Test
     public void testUnmappedPathIsDenied() throws Exception {
         mockMvc.perform(get("/some/unmapped/path"))
                 .andExpect(result -> {

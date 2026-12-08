@@ -108,6 +108,12 @@ services:
       - '--config.file=/etc/prometheus/prometheus.yml'
     volumes:
       - ./infrastructure/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      # Keeps metric history when the container is recreated.
+      - prometheus-data:/prometheus
+    # deploy.sh sets this to a hash of the config, so a config change recreates
+    # the container; a single-file bind mount otherwise keeps the old file.
+    labels:
+      - "dcc.config-hash=${PROMETHEUS_CONFIG_HASH:-}"
     restart: unless-stopped
 
   # Grafana dashboard for visualization
@@ -142,6 +148,9 @@ services:
       - grafana-data:/var/lib/grafana
       - ./infrastructure/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./infrastructure/monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+    # Grafana reads provisioning (alert rules, data sources) only at startup.
+    labels:
+      - "dcc.config-hash=${GRAFANA_CONFIG_HASH:-}"
     restart: unless-stopped
 
   # Node Exporter to gather system metrics
@@ -160,3 +169,4 @@ services:
 volumes:
   grafana-data:
   spotify-data:
+  prometheus-data:

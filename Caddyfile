@@ -1,3 +1,9 @@
 devops.mattdev0.tech {
+    header {
+        # HTTPS only for a year. Not includeSubDomains: other mattdev0.tech
+        # hosts are managed separately.
+        Strict-Transport-Security "max-age=31536000"
+        -Server
+    }
     reverse_proxy frontend:8080
 }

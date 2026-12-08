@@ -12,6 +12,10 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
+    # deploy.sh sets this to a hash of the Caddyfile, so an edit recreates the
+    # container; the single-file bind mount otherwise keeps the old file.
+    labels:
+      - "dcc.config-hash=${CADDY_CONFIG_HASH:-}"
     networks:
       - default
     logging:

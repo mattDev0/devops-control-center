@@ -1,9 +1,15 @@
 import { useState, useEffect } from 'react';
 
+const MIN_RETRY_MS = 2000;
+const MAX_RETRY_MS = 30000;
+// A stream that stayed open this long was healthy, so the next drop retries fast.
+const HEALTHY_STREAM_MS = 30000;
+
 // Helper to read SSE streams using fetch and custom Authorization headers
 async function readSseStream(url, token, onMessage, onError, signal) {
-  let retryDelay = 2000;
+  let retryDelay = MIN_RETRY_MS;
   while (!signal.aborted) {
+    const openedAt = Date.now();
     try {
       const response = await fetch(url, {
         headers: {
@@ -49,9 +55,15 @@ async function readSseStream(url, token, onMessage, onError, signal) {
       if (signal.aborted) return;
       onError(err);
     }
-    // Wait before reconnecting if we haven't been aborted
+    // Wait before reconnecting if we haven't been aborted. Streams that keep
+    // closing straight away back off exponentially instead of reconnecting
+    // every two seconds forever.
     if (!signal.aborted) {
+      if (Date.now() - openedAt >= HEALTHY_STREAM_MS) {
+        retryDelay = MIN_RETRY_MS;
+      }
       await new Promise(resolve => setTimeout(resolve, retryDelay));
+      retryDelay = Math.min(retryDelay * 2, MAX_RETRY_MS);
     }
   }
 }

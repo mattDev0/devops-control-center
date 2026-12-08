@@ -55,4 +55,31 @@ describe('useDockerContainerLogs', () => {
 
     unmount();
   });
+
+  it('backs off exponentially when the stream keeps failing', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { unmount } = renderHook(() =>
+      useDockerContainerLogs('t', CONTAINER, true)
+    );
+
+    // Attempts start at 0 s, then wait 2, 4, 8 and 16 s: five calls in 30 s.
+    // A fixed 2 s delay would have made 16.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+
+    // The delay is capped at 30 s, not doubled forever.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(7);
+
+    unmount();
+  });
 });
