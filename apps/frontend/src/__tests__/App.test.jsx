@@ -42,7 +42,6 @@ vi.mock('../components/dashboard/DeploymentsTable', () => ({ default: () => <div
 vi.mock('../components/dashboard/HealthSLOPanel', () => ({ default: () => <div>Pod health</div> }));
 vi.mock('../components/portfolio/PortfolioStatusPanel', () => ({ default: () => null }));
 vi.mock('../components/spotify/SpotifyDashboard', () => ({ default: () => null }));
-vi.mock('../components/workspace/WorkspaceStatusPanel', () => ({ default: () => null }));
 
 function renderAs(role, k8s = false) {
   localStorage.setItem('token', 'test-token');
@@ -64,7 +63,6 @@ describe('App dashboard visibility', () => {
 
     expect(screen.queryByText('Live System Logs')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Navigate to System Logs')).not.toBeInTheDocument();
-    expect(screen.queryByText('Dev workspace')).not.toBeInTheDocument();
     expect(useSystemLogs).not.toHaveBeenCalledWith('test-token');
   });
 
@@ -73,7 +71,6 @@ describe('App dashboard visibility', () => {
 
     expect(screen.getByText('Live System Logs')).toBeInTheDocument();
     expect(screen.getByLabelText('Navigate to System Logs')).toBeInTheDocument();
-    expect(screen.getAllByText('Dev workspace').length).toBeGreaterThan(0);
     expect(useSystemLogs).toHaveBeenCalledWith('test-token');
   });
 
@@ -82,7 +79,6 @@ describe('App dashboard visibility', () => {
 
     expect(screen.queryByText('Live System Logs')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Navigate to System Logs')).not.toBeInTheDocument();
-    expect(screen.getAllByText('Dev workspace').length).toBeGreaterThan(0);
     expect(useSystemLogs).not.toHaveBeenCalledWith('test-token');
   });
 

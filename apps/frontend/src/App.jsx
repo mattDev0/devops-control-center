@@ -19,7 +19,6 @@ import MetricsCards, { SystemMetricsPanel, DockerContainersKpiCard } from './com
 import HealthSLOPanel from './components/dashboard/HealthSLOPanel';
 import SpotifyDashboard from './components/spotify/SpotifyDashboard';
 import PortfolioStatusPanel from './components/portfolio/PortfolioStatusPanel';
-import WorkspaceStatusPanel from './components/workspace/WorkspaceStatusPanel';
 import ErrorBoundary from './components/ErrorBoundary';
 import ThemeToggle from './components/ThemeToggle';
 
@@ -184,7 +183,6 @@ export default function App() {
       'overview',
       'metrics',
       'portfolio',
-      'workspace',
       'listening',
       'deployments',
       'pipelines',
@@ -350,9 +348,6 @@ export default function App() {
             { id: 'overview', label: 'Overview', ariaLabel: 'Navigate to Overview', Icon: LayoutDashboard },
             { id: 'metrics', label: 'System Metrics', ariaLabel: 'Navigate to System Metrics', Icon: LineChart },
             { id: 'portfolio', label: 'Portfolio', ariaLabel: 'Navigate to Portfolio', Icon: Globe },
-            ...(role === 'ROLE_ADMIN'
-              ? [{ id: 'workspace', label: 'Dev workspace', ariaLabel: 'Navigate to Dev workspace', Icon: Terminal }]
-              : []),
             { id: 'listening', label: 'Spotify', ariaLabel: 'Navigate to Spotify', Icon: Music },
             { id: 'deployments', label: 'Deployments', ariaLabel: 'Navigate to Deployments', Icon: Layers },
             { id: 'pipelines', label: 'Pipelines', ariaLabel: 'Navigate to Pipelines', Icon: GitPullRequest },
@@ -589,14 +584,6 @@ export default function App() {
               <PortfolioStatusPanel token={token} onUnauthorized={handleLogout} />
             </ErrorBoundary>
           </div>
-
-          {role === 'ROLE_ADMIN' && (
-            <div id="workspace" className="scroll-mt-20">
-              <ErrorBoundary>
-                <WorkspaceStatusPanel token={token} onUnauthorized={handleLogout} />
-              </ErrorBoundary>
-            </div>
-          )}
 
           {/* Row 2.5: Spotify listening analytics */}
           <div id="listening" className="scroll-mt-20 space-y-3">
